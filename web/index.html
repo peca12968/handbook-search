@@ -12,7 +12,7 @@
     <header>
       <a href="https://peca-github-demo.peca12968.chatgpt.site/">返回作品集</a>
       <h1>手冊全文檢索</h1>
-      <p>搜尋 Markdown 手冊，找到相關段落與原文行號。</p>
+      <p>搜尋 Markdown 手冊，找到相關段落並核對改版後的引用位置。</p>
     </header>
     <section aria-labelledby="documents-title" class="panel">
       <h2 id="documents-title">文件來源</h2>
@@ -25,6 +25,17 @@
       <p id="index-status" role="status">正在載入 SQLite…</p>
       <details id="file-list" hidden><summary>查看已索引的文件</summary><ul id="paths"></ul></details>
     </section>
+    <section aria-labelledby="verify-title" class="panel">
+      <h2 id="verify-title">核對現行引用</h2>
+      <div class="actions">
+        <button id="verify-example" type="button" disabled>試用手冊改版範例</button>
+        <label>載入現行 Markdown <input id="current-files" type="file" accept=".md,.markdown" multiple disabled></label>
+        <label>載入現行資料夾 <input id="current-folder" type="file" webkitdirectory multiple disabled></label>
+        <button id="clear-current" type="button" hidden>清除現行文件</button>
+      </div>
+      <p class="hint">保留上方的舊索引，再選取新版文件。改名核對只採用檔案內容完全相同的候選。</p>
+      <p id="verify-status" role="status">尚未載入現行文件</p>
+    </section>
     <form id="search-form" class="panel">
       <h2>搜尋</h2>
       <div class="fields">
@@ -32,11 +43,13 @@
         <label for="scope">限定文件或資料夾 <select id="scope" disabled><option value="">全部文件</option></select></label>
         <button id="find" type="submit" disabled>搜尋</button>
       </div>
+      <label class="verify-only"><input id="verified-only" type="checkbox" disabled>只顯示已確認的引用</label>
       <p id="search-status" role="status"></p>
     </form>
     <section aria-labelledby="results-title">
       <h2 id="results-title">原文段落</h2>
       <ol id="results"></ol>
+      <button id="download-check" type="button" hidden>下載引用核對 JSON</button>
     </section>
     <footer><a href="https://github.com/peca12968/handbook-search">查看 GitHub 原始碼</a></footer>
   </main>

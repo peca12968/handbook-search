@@ -8,7 +8,7 @@ const vendor = dirname(require.resolve("@sqlite.org/sqlite-wasm/package.json"));
 const out = new URL("./dist/", import.meta.url);
 const examples = new URL("../examples/handbook/", import.meta.url);
 await mkdir(out, { recursive: true });
-for (const file of ["index.html", "style.css", "workbench.mjs", "search.mjs"]) {
+for (const file of ["index.html", "style.css", "workbench.mjs", "search.mjs", "citations.mjs"]) {
   await copyFile(new URL(file, import.meta.url), new URL(file, out));
 }
 await copyFile(join(vendor, "dist", "index.mjs"), new URL("sqlite.mjs", out));

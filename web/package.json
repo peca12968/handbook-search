@@ -1,1 +1,1 @@
-{"name":"handbook-search-web","private":true,"type":"module","scripts":{"build":"node build.mjs","test":"node --test search.test.mjs"},"dependencies":{"@sqlite.org/sqlite-wasm":"3.54.1-build1"}}
+{"name":"handbook-search-web","private":true,"type":"module","scripts":{"build":"node build.mjs","test":"node --test search.test.mjs citations.test.mjs"},"dependencies":{"@sqlite.org/sqlite-wasm":"3.54.1-build1"}}
