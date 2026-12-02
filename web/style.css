@@ -1,0 +1,35 @@
+* { box-sizing: border-box; }
+:root { color-scheme: light; font-family: system-ui, "Microsoft JhengHei", sans-serif; color: #192c29; background: #f2f6f3; }
+body { margin: 0; }
+main { max-width: 68rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+header { margin-bottom: 1.7rem; padding-bottom: 1.2rem; border-bottom: 1px solid #b5c7bd; }
+header a, footer a { color: #18563e; text-underline-offset: .25em; }
+h1 { margin: .65rem 0 .3rem; font-size: clamp(2.05rem, 6vw, 3.35rem); letter-spacing: -.025em; }
+h2 { font-size: 1.2rem; margin: 0 0 .9rem; }
+h3 { margin: 0 0 .35rem; font-size: 1.05rem; }
+header p { color: #445b52; margin: 0; }
+.panel, li.hit { border: 1px solid #bbcec2; border-radius: .7rem; background: #fff; padding: 1rem 1.2rem; }
+.panel { margin-bottom: 1.15rem; }
+.actions, .fields { display: flex; flex-wrap: wrap; gap: .9rem 1.1rem; align-items: end; }
+.fields label:first-child { flex: 1 1 17rem; }
+.fields label:nth-child(2) { flex: 1 1 12rem; }
+label { display: grid; gap: .3rem; font-size: .875rem; font-weight: 650; min-width: 0; }
+input, select, button { font: inherit; }
+input:not([type=file]), select, button { height: 2.55rem; border-radius: .35rem; padding: .45rem .65rem; }
+input:not([type=file]), select { border: 1px solid #789386; background: #fff; color: #162720; width: 100%; }
+input[type=file] { width: min(100%, 16rem); }
+button { border: 1px solid #1d533f; background: #1d533f; color: white; font-weight: 650; cursor: pointer; }
+#examples { background: #e6f0e9; color: #1a4c38; }
+button:disabled { opacity: .6; cursor: default; }
+:focus-visible { outline: 3px solid #a26815; outline-offset: 3px; }
+.hint, .citation { font-size: .875rem; color: #425a50; }
+[role=status] { margin: .65rem 0 0; }
+[role=status]:empty { display: none; }
+[data-error="true"] { color: #8c2d1c; }
+summary { margin-top: .65rem; cursor: pointer; }
+#paths { overflow-wrap: anywhere; }
+#results { margin: 0; padding-left: 1.45rem; }
+li.hit { margin-bottom: .65rem; overflow-wrap: anywhere; }
+.citation { margin: 0; }
+.excerpt { margin: .8rem 0 0; padding-left: .75rem; border-left: 3px solid #acc7b7; white-space: pre-wrap; line-height: 1.65; }
+footer { margin-top: 1.4rem; padding-bottom: 1rem; }

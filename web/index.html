@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>手冊全文檢索 · Handbook Search</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./workbench.mjs"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="https://peca-github-demo.peca12968.chatgpt.site/">返回作品集</a>
+      <h1>手冊全文檢索</h1>
+      <p>搜尋 Markdown 手冊，找到相關段落與原文行號。</p>
+    </header>
+    <section aria-labelledby="documents-title" class="panel">
+      <h2 id="documents-title">文件來源</h2>
+      <div class="actions">
+        <button id="examples" type="button" disabled>載入範例手冊</button>
+        <label>選擇 Markdown 檔案 <input id="files" type="file" accept=".md,.markdown" multiple disabled></label>
+        <label>或選擇資料夾 <input id="folder" type="file" webkitdirectory multiple disabled></label>
+      </div>
+      <p class="hint">選取的檔案只留在此頁的記憶體。關閉或重新整理頁面後清除。</p>
+      <p id="index-status" role="status">正在載入 SQLite…</p>
+      <details id="file-list" hidden><summary>查看已索引的文件</summary><ul id="paths"></ul></details>
+    </section>
+    <form id="search-form" class="panel">
+      <h2>搜尋</h2>
+      <div class="fields">
+        <label for="query">關鍵字 <input id="query" value="付款重送 payment retry" maxlength="240" required disabled></label>
+        <label for="scope">限定文件或資料夾 <select id="scope" disabled><option value="">全部文件</option></select></label>
+        <button id="find" type="submit" disabled>搜尋</button>
+      </div>
+      <p id="search-status" role="status"></p>
+    </form>
+    <section aria-labelledby="results-title">
+      <h2 id="results-title">原文段落</h2>
+      <ol id="results"></ol>
+    </section>
+    <footer><a href="https://github.com/peca12968/handbook-search">查看 GitHub 原始碼</a></footer>
+  </main>
+</body>
+</html>

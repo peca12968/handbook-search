@@ -4,6 +4,21 @@
 
 值班時搜尋「付款重送」，如何知道命中哪份手冊、哪個段落，以及它是否真的回答了問題？這個 CLI 從 Markdown 建立本機全文索引，回傳原文、標題、相對路徑及行號，並可用有相關段落標註的問題集檢查排名。使用 Python 標準函式庫與 SQLite FTS5。
 
+## 線上全文檢索
+
+在[私人 Demo](https://peca-app-demos.peca12968.chatgpt.site/handbook-search/) 載入範例或選取 UTF-8 Markdown。可用中文、英文或混合關鍵字搜尋，限定文件或資料夾，再從結果核對原文與行號。SQLite FTS5 的索引建於瀏覽器記憶體，文件不會上傳。
+
+本機需 Node.js 24 與 Python 3.12 或 3.13。在專案根目錄執行：
+
+```sh
+npm --prefix web ci
+npm --prefix web run build
+npm --prefix web test
+python -m http.server 8000 --bind 127.0.0.1 --directory web/dist
+```
+
+開啟 `http://127.0.0.1:8000/`。測試逐筆比對 Python CLI 與瀏覽器搜尋的排名、原文及行號，另檢查 Unicode 分詞、程式碼區塊和資料夾範圍。WebAssembly 來自固定版本的 [SQLite Wasm](https://github.com/sqlite/sqlite-wasm/tree/3.54.1-build1)。瀏覽器介面涵蓋全文搜尋與原文定位。詞彙擴充、改版同步與引用核對可使用下方 CLI。
+
 ## 三分鐘展示
 
 需要含 SQLite FTS5 的 Python 3.12 或 3.13。在專案目錄執行：
