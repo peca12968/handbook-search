@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { createCitationVerifier } from "./citations.mjs";
+import { archiveCitationReport, createCitationVerifier, readCitationArchive } from "./citations.mjs";
 import { passages } from "./search.mjs";
 
 const source = "# 付款重送\r\n\r\n每張訂單保留唯一的請求鍵。\r\n";
@@ -66,4 +66,44 @@ test("folder imports reconcile different roots and hash raw BOM and CRLF bytes",
   }
   const changedBytes = createCitationVerifier([old], [text(newPath)], options);
   assert.equal((await changedBytes([hit(old)]))[0].source_check.status, "missing");
+});
+
+test("archived verification follows the confirmed citation through a renamed root and another rename", async () => {
+  const old = text("archive/ops/refund.md", "Refunds require a second reviewer.\n");
+  const first = { ...old, path: "first/ops/guide.md" };
+  const original = { path: old.path, ...passages(old.source, "refund")[0] };
+  const prior = createCitationVerifier([old], [first], {indexedRoot:"archive", currentRoot:"first"});
+  const initial = await archiveCitationReport({hits:await prior([original])}, prior, "first");
+  assert.equal(initial.current_headings["first/ops/guide.md#L1"], "guide");
+
+  const {hits, indexedRoot, sourceDigests} = readCitationArchive(JSON.parse(JSON.stringify(initial)));
+  assert.equal(hits[0].path, first.path);
+  const next = { ...first, path: "next/ops/next-guide.md" };
+  const recheck = createCitationVerifier([], [next], {indexedRoot, currentRoot:"next", sourceDigests});
+  const checked = await recheck(hits);
+  assert.equal(checked[0].source_check.status, "renamed");
+  assert.equal(checked[0].source_check.locations[0].path, next.path);
+  assert.equal((await recheck([{ ...hits[0], passage:"Forged content." }]))[0].source_check.status, "missing");
+
+  const another = readCitationArchive(await archiveCitationReport({hits:checked}, recheck, "next"));
+  const final = createCitationVerifier([], [{ ...next, path:"latest/ops/next-guide.md", source:"\n" + next.source }],
+    {indexedRoot:another.indexedRoot, currentRoot:"latest", sourceDigests:another.sourceDigests});
+  assert.deepEqual((await final(another.hits))[0].source_check, {
+    status:"moved",matches:1,locations:[{id:"latest/ops/next-guide.md#L2",start_line:2,end_line:2}],
+  });
+});
+
+test("legacy reports recheck by path and invalid or unconfirmed evidence is rejected", async () => {
+  const old = text("check.md"), prior = createCitationVerifier([old], [old]);
+  const legacy = {hits:await prior([hit(old)])};
+  const imported = readCitationArchive(legacy);
+  const check = createCitationVerifier([], [text(old.path, "\n" + old.source)]);
+  assert.equal((await check(imported.hits))[0].source_check.status, "moved");
+  const renamed = createCitationVerifier([], [text("renamed.md")]);
+  assert.equal((await renamed(imported.hits))[0].source_check.status, "missing");
+  assert.throws(() => readCitationArchive({hits:[], schema_version:2}), /引用核對 JSON/);
+  assert.throws(() => readCitationArchive({hits:[{...legacy.hits[0],source_check:{status:"missing"}}]}), /沒有可複核/);
+  const unsafe = structuredClone(legacy);
+  unsafe.hits[0].source_check.locations[0].id = "../check.md#L3";
+  assert.throws(() => readCitationArchive(unsafe), /引用路徑或行號無效/);
 });

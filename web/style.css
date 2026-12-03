@@ -28,7 +28,8 @@ button:disabled { opacity: .6; cursor: default; }
 [data-error="true"] { color: #8c2d1c; }
 summary { margin-top: .65rem; cursor: pointer; }
 #paths { overflow-wrap: anywhere; }
-#results { margin: 0; padding-left: 1.45rem; }
+#results, #recheck-results { margin: 0; padding-left: 1.45rem; }
+#recheck-results:not(:empty) { margin-top: .65rem; }
 li.hit { margin-bottom: .65rem; overflow-wrap: anywhere; }
 .citation { margin: 0; }
 .excerpt { margin: .8rem 0 0; padding-left: .75rem; border-left: 3px solid #acc7b7; white-space: pre-wrap; line-height: 1.65; }

@@ -1,6 +1,6 @@
 import sqliteInit from "./sqlite.mjs";
 import { indexDocuments } from "./search.mjs";
-import { createCitationVerifier } from "./citations.mjs";
+import { archiveCitationReport, confirmedCitation, createCitationVerifier, readCitationArchive } from "./citations.mjs";
 
 const el = id => document.getElementById(id);
 const form = el("search-form");
@@ -18,7 +18,9 @@ const kib = 1024;
 let sqlite;
 let casefold;
 let samples;
-let index, indexedDocuments, indexedRoot, verifier, citationReport;
+let index, indexedDocuments, indexedRoot, verifier, verifiedRoot, citationReport;
+let saved, recheckFiles, latestRecheck, rechecking = false;
+const recheckControls = ["saved-report", "recheck-files", "recheck-folder", "recheck-example"].map(el);
 let searchGeneration = 0;
 
 function message(target, text, error = false) {
@@ -56,7 +58,7 @@ async function search() {
       const hit = { ...entry, rank: i + 1 };
       if (only) {
         const check = hit.source_check;
-        if (!["current", "moved", "renamed"].includes(check.status)) continue;
+        if (!confirmedCitation(check)) continue;
         const location = check.locations[0].id;
         if (seen.has(location)) continue;
         seen.add(location);
@@ -133,6 +135,7 @@ function setDocuments(documents, sourceName, root = "") {
 }
 
 function setCurrent(documents, root = "") {
+  verifiedRoot = root;
   verifier = documents ? createCitationVerifier(indexedDocuments, documents, { indexedRoot, currentRoot:root }) : null;
   el("clear-current").hidden = !verifier;
   el("verified-only").disabled = !verifier;
@@ -140,35 +143,38 @@ function setCurrent(documents, root = "") {
   message(verifyStatus, verifier ? "已載入 " + documents.length + " 個現行文件" : "尚未載入現行文件");
 }
 
+async function readMarkdown(files) {
+  const markdown = files.filter(file => /\.(md|markdown)$/iu.test(file.name));
+  if (!markdown.length) throw Error("請選擇至少一個 .md 或 .markdown 文件。");
+  if (markdown.length > 40 || markdown.some(file => file.size > 512 * kib) ||
+      markdown.reduce((total, file) => total + file.size, 0) > 2048 * kib) {
+    throw Error("每次最多 40 個文件，單檔上限 512 KiB，合計上限 2 MiB。");
+  }
+  const decoder = new TextDecoder("utf-8", { fatal:true });
+  const documents = [];
+  for (const file of markdown) {
+    const path = file.webkitRelativePath || file.name;
+    const bytes = await file.arrayBuffer();
+    let source;
+    try {
+      source = decoder.decode(bytes);
+    } catch {
+      throw Error(path + " 無法以 UTF-8 開啟。");
+    }
+    documents.push({ path, source, bytes });
+  }
+  const root = markdown[0].webkitRelativePath ? markdown[0].webkitRelativePath.split("/")[0] : "";
+  return { documents, root };
+}
+
 async function importFiles(input, current = false) {
   const target = current ? verifyStatus : status;
-  const files = [...input.files].filter(file => /\.(md|markdown)$/iu.test(file.name));
+  const files = [...input.files];
   input.value = "";
-  if (!files.length) {
-    message(target, "請選擇至少一個 .md 或 .markdown 文件。", true);
-    return;
-  }
-  if (files.length > 40 || files.some(file => file.size > 512 * kib) ||
-      files.reduce((total, file) => total + file.size, 0) > 2048 * kib) {
-    message(target, "每次最多 40 個文件，單檔上限 512 KiB，合計上限 2 MiB。", true);
-    return;
-  }
+  if (!files.length) return;
   for (const control of [...controls, ...currentControls]) control.disabled = true;
   try {
-    const decoder = new TextDecoder("utf-8", { fatal: true });
-    const documents = [];
-    for (const file of files) {
-      const path = file.webkitRelativePath || file.name;
-      const bytes = await file.arrayBuffer();
-      let source;
-      try {
-        source = decoder.decode(bytes);
-      } catch {
-        throw new Error(path + " 無法以 UTF-8 開啟。");
-      }
-      documents.push({ path, source, bytes });
-    }
-    const root = files[0].webkitRelativePath ? files[0].webkitRelativePath.split("/")[0] : "";
+    const { documents, root } = await readMarkdown(files);
     if (current) {
       setCurrent(documents, root);
       search();
@@ -195,15 +201,103 @@ currentControls[0].addEventListener("click", () => {
     file.path === "pipeline.md" ? { ...file, path:"pipeline-current.md" } : file));
   search();
 });
-el("download-check").addEventListener("click", () => {
-  if (!citationReport) return;
-  const url = URL.createObjectURL(new Blob([JSON.stringify(citationReport, null, 2) + "\n"], { type:"application/json" }));
+function saveJson(report, name) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2) + "\n"], { type:"application/json" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = "handbook-citation-check.json";
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+el("download-check").addEventListener("click", async () => {
+  if (!citationReport) return;
+  try {
+    const archive = await archiveCitationReport(citationReport, verifier, verifiedRoot);
+    saveJson(archive, "handbook-citation-check.json");
+  } catch (error) {
+    message(resultStatus, error.message, true);
+  }
 });
+
+async function recheck() {
+  el("recheck-results").replaceChildren();
+  el("download-recheck").hidden = true;
+  latestRecheck = null;
+  const descriptions = [saved ? "報告含 " + saved.hits.length + " 筆已確認引用" : "尚未載入報告",
+    recheckFiles ? "新版含 " + recheckFiles.documents.length + " 個文件" : "尚未載入新版文件"];
+  el("recheck-inputs").textContent = descriptions.join(" · ");
+  message(el("recheck-status"), "");
+  if (!saved || !recheckFiles) return;
+  const verify = createCitationVerifier([], recheckFiles.documents, {
+    indexedRoot:saved.indexedRoot, currentRoot:saved.versioned ? recheckFiles.root : "", sourceDigests:saved.sourceDigests,
+  });
+  const hits = await verify(saved.hits);
+  const items = hits.map(hit => {
+    const item = labelElement("li", "hit", "");
+    const range = hit.start_line === hit.end_line ? hit.start_line : hit.start_line + "–" + hit.end_line;
+    item.append(labelElement("h3", "", hit.heading), labelElement("p", "citation", "上次位置 · " + hit.path + " · 第 " + range + " 行"),
+      labelElement("p", "excerpt", hit.passage));
+    renderCheck(item, hit.source_check);
+    return item;
+  });
+  latestRecheck = await archiveCitationReport({ hits }, verify, recheckFiles.root);
+  el("recheck-results").replaceChildren(...items);
+  const confirmed = hits.filter(hit => confirmedCitation(hit.source_check)).length;
+  message(el("recheck-status"), "已複核 " + hits.length + " 筆 · " + confirmed + " 筆已確認");
+  el("download-recheck").hidden = false;
+}
+
+async function withRecheck(work) {
+  if (rechecking) return;
+  rechecking = true;
+  for (const control of recheckControls) control.disabled = true;
+  try {
+    await work();
+    await recheck();
+  } catch (error) {
+    message(el("recheck-status"), error.message, true);
+  } finally {
+    rechecking = false;
+    for (const control of recheckControls) control.disabled = control.id === "recheck-example" && !samples;
+  }
+}
+
+el("saved-report").addEventListener("change", event => {
+  const input = event.currentTarget;
+  const [file] = input.files;
+  input.value = "";
+  if (!file) return;
+  withRecheck(async () => {
+    if (file.size > 16 * 1024 * kib) throw Error("引用報告上限為 16 MiB。");
+    let report;
+    try { report = JSON.parse(await file.text()); }
+    catch { throw Error("引用核對 JSON 格式有誤。"); }
+    saved = readCitationArchive(report);
+  });
+});
+for (const input of recheckControls.slice(1, 3)) {
+  input.addEventListener("change", () => {
+    const files = [...input.files];
+    input.value = "";
+    if (files.length) withRecheck(async () => { recheckFiles = await readMarkdown(files); });
+  });
+}
+el("download-recheck").addEventListener("click", () => {
+  if (latestRecheck) saveJson(latestRecheck, "handbook-citation-recheck.json");
+});
+el("recheck-example").addEventListener("click", () => withRecheck(async () => {
+  const previous = samples.map(file => file.path === "pipeline.md" ? { ...file, path:"pipeline-current.md" } : file);
+  const priorIndex = indexDocuments(sqlite, samples, casefold);
+  try {
+    const prior = createCitationVerifier(samples, previous);
+    const hits = await prior(priorIndex.search("付款重送 payment retry", 2));
+    saved = readCitationArchive(await archiveCitationReport({ hits }, prior, ""));
+  } finally {
+    priorIndex.close();
+  }
+  recheckFiles = { root:"", documents:previous.map(file => file.path === "pipeline-current.md" ?
+    { ...file, path:"pipeline-latest.md" } : file.path === "checkout.md" ? { ...file, source:"\n\n\n" + file.source } : file) };
+}));
 controls[0].addEventListener("click", () => {
   query.value = "付款重送 payment retry";
   setDocuments(samples, "範例手冊");
@@ -218,6 +312,11 @@ try {
   ]);
   setDocuments(samples, "範例手冊");
   for (const control of [...controls, ...currentControls]) control.disabled = false;
+  el("recheck-example").disabled = false;
+  if (new URLSearchParams(location.search).get("mode") === "recheck") {
+    el("recheck-example").click();
+    el("recheck").scrollIntoView();
+  }
 } catch (error) {
   message(status, "無法啟動搜尋。" + error.message, true);
 }

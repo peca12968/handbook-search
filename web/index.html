@@ -51,6 +51,19 @@
       <ol id="results"></ol>
       <button id="download-check" type="button" hidden>下載引用核對 JSON</button>
     </section>
+    <section id="recheck" aria-labelledby="recheck-title" class="panel">
+      <h2 id="recheck-title">複核已下載的引用</h2>
+      <div class="actions">
+        <button id="recheck-example" type="button" disabled>試用引用複核範例</button>
+        <label>載入引用核對 JSON <input id="saved-report" type="file" accept=".json,application/json"></label>
+        <label>載入複核 Markdown <input id="recheck-files" type="file" accept=".md,.markdown" multiple></label>
+        <label>載入複核資料夾 <input id="recheck-folder" type="file" webkitdirectory multiple></label>
+      </div>
+      <p id="recheck-inputs" class="hint">請選擇先前下載的報告與新版文件。</p>
+      <p id="recheck-status" role="status"></p>
+      <ol id="recheck-results" aria-label="引用複核結果"></ol>
+      <button id="download-recheck" type="button" hidden>下載複核 JSON</button>
+    </section>
     <footer><a href="https://github.com/peca12968/handbook-search">查看 GitHub 原始碼</a></footer>
   </main>
 </body>
